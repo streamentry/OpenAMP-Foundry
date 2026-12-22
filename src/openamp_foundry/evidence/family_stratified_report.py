@@ -85,6 +85,8 @@ def compute_family_stratified_report(
     Raises:
         ValueError: If sequences, labels, and families have different lengths.
         ValueError: If k <= 0.
+        ValueError: If there are no sequences (an empty ranking cannot show
+            "no family inflation").
     """
     if len(sequences) != len(labels):
         raise ValueError(
@@ -98,6 +100,8 @@ def compute_family_stratified_report(
         )
     if k <= 0:
         raise ValueError(f"k must be positive, got {k}")
+    if not sequences:
+        raise ValueError("sequences must not be empty: no ranking to assess")
 
     effective_k = min(k, len(sequences))
     n_families = len(set(families)) if families else 0

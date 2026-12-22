@@ -103,7 +103,9 @@ class TestGapVerdictValidation:
     def test_all_valid_verdicts_accepted(self):
         for verdict in VALID_GAP_VERDICTS - {"gap_absent", "comparison_not_run"}:
             gap = 0.20 if verdict == "gap_meaningful" else 0.02
-            r = _make_report(gap_verdict=verdict, gap=gap)
+            r = _make_report(
+                gap_verdict=verdict, gap=gap, best_enemy_score=round(0.80 - gap, 6)
+            )
             result = validate_score_enemy_gap_report(r)
             assert result.valid, f"Expected valid for verdict={verdict}: {result.violations}"
 
@@ -161,7 +163,7 @@ class TestGapVerdictValidation:
         assert not result.valid
 
     def test_gap_marginal_valid(self):
-        r = _make_report(gap_verdict="gap_marginal", gap=0.02)
+        r = _make_report(gap_verdict="gap_marginal", gap=0.02, best_enemy_score=0.78)
         result = validate_score_enemy_gap_report(r)
         assert result.valid
 

@@ -64,7 +64,8 @@ def _pearson_r(xs: List[float], ys: List[float]) -> float:
     denom = math.sqrt((n * sum_x2 - sum_x * sum_x) * (n * sum_y2 - sum_y * sum_y))
     if denom == 0.0:
         return 0.0
-    return numerator / denom
+    # Floating-point rounding can push a perfect correlation just past +/-1.
+    return max(-1.0, min(1.0, numerator / denom))
 
 
 def _compute_rolling_precision(

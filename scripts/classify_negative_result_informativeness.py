@@ -41,7 +41,12 @@ def load_entry(source: str | Path | dict[str, Any]) -> dict[str, Any]:
     if isinstance(source, dict):
         return source
     p = Path(source)
-    if p.exists():
+    try:
+        is_file = p.exists()
+    except OSError:
+        # Inline JSON longer than the file-name limit (ENAMETOOLONG) is not a path.
+        is_file = False
+    if is_file:
         try:
             with p.open("r") as f:
                 return json.load(f)
