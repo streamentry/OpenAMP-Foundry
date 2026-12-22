@@ -7,10 +7,11 @@ import sys
 from pathlib import Path
 
 
+# Import names of the packages declared in pyproject.toml: runtime dependencies
+# (PyYAML imports as "yaml", plus jsonschema) and pytest from the dev extra.
 _REQUIRED_PACKAGES = [
-    "numpy",
-    "scipy",
-    "pandas",
+    "yaml",
+    "jsonschema",
     "pytest",
 ]
 
@@ -86,8 +87,9 @@ def run_doctor(root: Path | None = None) -> dict:
     issues.extend(_check_openamp_import())
     issues.extend(_check_expected_dirs(root))
 
+    major, minor, micro = sys.version_info[:3]
     return {
-        "python_version": f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}",
+        "python_version": f"{major}.{minor}.{micro}",
         "python_ok": not any("Python" in i for i in issues),
         "issues": issues,
         "warnings": warnings,

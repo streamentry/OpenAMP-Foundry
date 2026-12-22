@@ -201,12 +201,12 @@ class TestComputeSimilarityReport:
         assert report.positive_mean_nn == pytest.approx(0.0)
 
     def test_positive_mean_nn_correct(self):
-        # AAKK->AAKK=1.0, KKKK->AAKK: 1 match of 4 -> 0.25
+        # AAKK->AAKK=1.0, KKKK->AAKK: 2 positional matches of 4 -> 0.5
         sequences = ["AAKK", "KKKK", "LLLL"]
         labels = [1, 1, 0]
         references = ["AAKK"]
         report = compute_similarity_report(sequences, labels, references)
-        assert report.positive_mean_nn == pytest.approx(0.625)  # (1.0 + 0.25) / 2
+        assert report.positive_mean_nn == pytest.approx(0.75)  # (1.0 + 0.5) / 2
 
     def test_negative_mean_nn_correct(self):
         sequences = ["LLLL", "MMMM"]
@@ -289,11 +289,11 @@ class TestComputeSimilarityReport:
         assert report.positive_nn_similarities[0] == pytest.approx(1.0)
 
     def test_symmetric_sequences(self):
-        sequences = ["KKAAKK", "AAKKAA"]
+        sequences = ["KKAAKK", "KKLLLL"]
         labels = [1, 0]
         references = ["KKAAKK"]
         report = compute_similarity_report(sequences, labels, references)
-        # First seq exact match -> 1.0; second: AAKKAA vs KKAAKK = 2 matches / 6 -> 0.333
+        # First seq exact match -> 1.0; second: KKLLLL vs KKAAKK = 2 positional matches / 6 -> 0.333
         assert report.positive_nn_similarities[0] == pytest.approx(1.0)
         assert report.negative_nn_similarities[0] == pytest.approx(2 / 6)
 

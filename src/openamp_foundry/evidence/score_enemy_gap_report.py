@@ -112,7 +112,7 @@ def validate_score_enemy_gap_report(report: ScoreEnemyGapReport) -> SEGValidatio
     if report.minimum_meaningful_gap <= 0.0:
         violations.append("minimum_meaningful_gap must be > 0.0")
 
-    if report.n_enemies_tested < 1:
+    if report.gap_verdict != "comparison_not_run" and report.n_enemies_tested < 1:
         violations.append("n_enemies_tested must be >= 1")
 
     if report.n_enemies_tested != len(report.enemy_results):
@@ -141,8 +141,7 @@ def validate_score_enemy_gap_report(report: ScoreEnemyGapReport) -> SEGValidatio
             f"gap_verdict='gap_absent' requires gap ({report.gap}) <= 0.0"
         )
 
-    # comparison_not_run requires n_enemies_tested == 0 (or we block it with n_enemies check above)
-    # Actually allow comparison_not_run with enemy_results=[] but n_enemies_tested=0
+    # comparison_not_run requires n_enemies_tested == 0
     if report.gap_verdict == "comparison_not_run" and report.n_enemies_tested > 0:
         violations.append(
             "gap_verdict='comparison_not_run' requires n_enemies_tested == 0"

@@ -6,7 +6,6 @@ import sys
 from pathlib import Path
 from unittest.mock import patch
 
-import pytest
 
 from openamp_foundry.cli.commands.doctor import (
     _check_expected_dirs,
@@ -47,7 +46,7 @@ class TestPythonVersionCheck:
 class TestRequiredPackagesCheck:
     def test_importable_packages_pass(self):
         issues = _check_required_packages()
-        assert all("MISSING" not in i for i in issues if "numpy" not in i or "scipy" not in i)
+        assert not any("MISSING" in i for i in issues)
 
     def test_missing_package_reported(self):
         with patch("importlib.import_module", side_effect=ImportError("no module")):
@@ -56,7 +55,8 @@ class TestRequiredPackagesCheck:
             assert all("MISSING required package" in i for i in issues)
 
     def test_required_packages_constant(self):
-        assert "numpy" in _REQUIRED_PACKAGES
+        assert "yaml" in _REQUIRED_PACKAGES
+        assert "jsonschema" in _REQUIRED_PACKAGES
         assert "pytest" in _REQUIRED_PACKAGES
 
     def test_returns_list(self):
@@ -65,13 +65,10 @@ class TestRequiredPackagesCheck:
 
     def test_all_pass_when_installed(self):
         import importlib
-        # If numpy is available, this should pass
-        try:
-            importlib.import_module("numpy")
-            issues = _check_required_packages()
-            assert not any("numpy" in i for i in issues)
-        except ImportError:
-            pytest.skip("numpy not installed")
+        # PyYAML is a declared runtime dependency, so it must be installed here
+        importlib.import_module("yaml")
+        issues = _check_required_packages()
+        assert not any("yaml" in i for i in issues)
 
 
 class TestOpenAMPImportCheck:
@@ -233,8 +230,9 @@ class TestDoctorConstants:
         assert major == 3
         assert minor >= 9
 
-    def test_numpy_in_required(self):
-        assert "numpy" in _REQUIRED_PACKAGES
+    def test_declared_runtime_dependencies_in_required(self):
+        assert "yaml" in _REQUIRED_PACKAGES
+        assert "jsonschema" in _REQUIRED_PACKAGES
 
     def test_src_in_expected_dirs(self):
         assert "src" in _EXPECTED_DIRS
@@ -341,4 +339,5 @@ class TestDoctorAdditional:
         assert len(_EXPECTED_DIRS) >= 5
 
     def test_required_packages_length(self):
-        assert len(_REQUIRED_PACKAGES) >= 4
+        # PyYAML, jsonschema (runtime dependencies) and pytest (dev extra)
+        assert len(_REQUIRED_PACKAGES) >= 3

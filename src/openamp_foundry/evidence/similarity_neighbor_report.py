@@ -7,7 +7,7 @@ SHORTCUT_FRACTION_THRESHOLD = 0.50
 
 
 def _sequence_similarity(seq_a: str, seq_b: str) -> float:
-    """Compute simple character-overlap similarity (Jaccard on amino acid counts)."""
+    """Positional identity: matching residues at the same index, divided by the longer length."""
     if not seq_a or not seq_b:
         return 0.0
     len_a = len(seq_a)
