@@ -27,10 +27,14 @@ RISKY_PATTERNS: list[tuple[str, str]] = [
     (r"\btherapeutic\b(?!\s*(?:target|index|agent|peptide|area|window))", "Use cautiously — 'therapeutic' implies clinical application"),
 ]
 
+# Exemptions are paths relative to the directory being scanned, not bare file
+# names. A bare name exempts every file with that name anywhere in the tree:
+# this repo keeps per-directory AGENTS.md files, so a bare "AGENTS.md" would
+# silently excuse all of them from the scan. Every entry must name a real file
+# (tests/test_check_claims.py enforces that) so dead exemptions cannot linger.
 ALLOWLIST = [
     "AGENTS.md",
-    "CLAIM_REVIEW_CHECKLIST.md",
-    "MISSION.md",
+    "evidence/CLAIM_REVIEW_CHECKLIST.md",
 ]
 
 
@@ -54,11 +58,23 @@ def scan_file(path: Path) -> list[dict]:
 
 
 def scan_docs(docs_dir: str = "docs", allowlist: list[str] | None = None) -> dict:
-    allow = set(allowlist or ALLOWLIST)
+    """Scan every markdown file under ``docs_dir`` except allowlisted paths.
+
+    ``allowlist`` entries are POSIX paths relative to ``docs_dir``. The returned
+    report separates what was scanned from what was exempted, so an exemption is
+    visible in the output instead of being counted as coverage.
+    """
+    root = Path(docs_dir)
+    allow = set(allowlist if allowlist is not None else ALLOWLIST)
     findings = []
-    for md in sorted(Path(docs_dir).rglob("*.md")):
-        if md.name in allow:
+    scanned = 0
+    skipped: list[str] = []
+    for md in sorted(root.rglob("*.md")):
+        relative = md.relative_to(root).as_posix()
+        if relative in allow:
+            skipped.append(relative)
             continue
+        scanned += 1
         findings.extend(scan_file(md))
 
     by_file: dict[str, list] = {}
@@ -66,7 +82,9 @@ def scan_docs(docs_dir: str = "docs", allowlist: list[str] | None = None) -> dic
         by_file.setdefault(f["file"], []).append(f)
 
     return {
-        "files_scanned": len(list(Path(docs_dir).rglob("*.md"))),
+        "files_scanned": scanned,
+        "files_skipped": len(skipped),
+        "skipped_files": skipped,
         "total_findings": len(findings),
         "files_with_findings": len(by_file),
         "findings": findings[:50],
@@ -85,6 +103,10 @@ def main() -> int:
     result = scan_docs(docs_dir=args.path)
     print(f"Files scanned: {result['files_scanned']}")
     print(f"Finding count: {result['total_findings']}")
+    if result["skipped_files"]:
+        print(f"Files exempted by allowlist: {result['files_skipped']}")
+        for exempt in result["skipped_files"]:
+            print(f"  (not scanned) {exempt}")
     if result["detail_by_file"]:
         print("\nFiles with findings:")
         for f, count in sorted(result["detail_by_file"].items()):
