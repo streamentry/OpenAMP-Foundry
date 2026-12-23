@@ -15,6 +15,7 @@
 - [Issue label taxonomy](ISSUE_LABEL_TAXONOMY.md)
 - [Decision record template](DECISION_RECORD_TEMPLATE.md)
 - [Documentation maintenance](DOCS_MAINTENANCE.md)
+- [SEO and GEO rules](SEO-GEO.md)
 - [Sustainability and bus factor](SUSTAINABILITY_AND_BUS_FACTOR.md)
 
 Return to the [documentation home](../README.md).

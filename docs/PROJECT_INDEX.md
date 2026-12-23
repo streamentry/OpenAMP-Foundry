@@ -182,6 +182,7 @@ First useful contribution: make the repo easier to maintain without lowering saf
 | [`CONTRIBUTING.md`](../CONTRIBUTING.md) | Contribution rules and PR expectations. |
 | [`docs/getting-started/FIRST_RUN_WALKTHROUGH.md`](getting-started/FIRST_RUN_WALKTHROUGH.md) | First-run path for humans and agents. |
 | [`docs/operations/HUMAN_AGENT_COLLABORATION.md`](operations/HUMAN_AGENT_COLLABORATION.md) | Human-agent collaboration model. |
+| [`docs/operations/SEO-GEO.md`](operations/SEO-GEO.md) | Rules for accurate search and AI visibility. |
 | [`docs/getting-started/AGENT_ONBOARDING.md`](getting-started/AGENT_ONBOARDING.md) | Safe agent task protocol. |
 | [`docs/getting-started/HUMAN_ONBOARDING.md`](getting-started/HUMAN_ONBOARDING.md) | Human contributor onboarding. |
 | [`docs/getting-started/REVIEWER_ONBOARDING.md`](getting-started/REVIEWER_ONBOARDING.md) | Reviewer guide and checklists. |
