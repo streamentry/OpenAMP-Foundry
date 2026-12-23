@@ -488,3 +488,7 @@ Build trust, not theater.
 At the first repository task each month (Asia/Ho_Chi_Minh), follow [the monthly practice review](docs/operations/HUMAN_AGENT_COLLABORATION.md#monthly-ai-engineering-practice-review), starting with claude.dev. Apply evidence-backed improvements to this contract and canonical docs; preserve existing ownership, security, product, and release rules. This runs on agent entry, not a background scheduler.
 
 Before long-task interruption/compaction, record a redacted checkpoint and revalidate actual state on resume using [the resume protocol](docs/operations/HUMAN_AGENT_COLLABORATION.md#resuming-agent-work). Claims of better prompt/skill/workflow outcomes require [independent evaluation](docs/operations/HUMAN_AGENT_COLLABORATION.md#evaluating-guidance-changes); source recommendations and green counts alone are not proof.
+
+## Search and AI visibility
+
+Follow [the SEO and GEO rules](docs/operations/SEO-GEO.md) when changing the README or public documentation. Visibility never justifies a stronger claim, an early publication or a weaker check.
