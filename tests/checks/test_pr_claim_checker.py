@@ -586,6 +586,13 @@ def _git(repo: Path, *args: str) -> None:
 
 @pytest.fixture
 def change_repo(tmp_path, monkeypatch):
+    # A git hook exports GIT_DIR, GIT_INDEX_FILE and GIT_WORK_TREE. With those
+    # set, every git command below would act on the repository running the hook
+    # instead of this temporary one. Remove them before any git call.
+    import os
+
+    for name in [key for key in os.environ if key.startswith("GIT_")]:
+        monkeypatch.delenv(name)
     repo = tmp_path / "repo"
     (repo / "docs").mkdir(parents=True)
     (repo / "docs" / "old.md").write_text("This was already proven.\nSecond line.\n")
@@ -632,3 +639,11 @@ class TestCheckPrClaimsScript:
         captured = capsys.readouterr()
         assert "NOT RUN" in captured.err
         assert "CLEAN" not in captured.out
+
+    def test_fixture_repository_is_the_temporary_one(self, change_repo):
+        import subprocess
+
+        top = subprocess.run(
+            ["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=True
+        ).stdout.strip()
+        assert Path(top).resolve() == change_repo.resolve()
