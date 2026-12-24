@@ -11,7 +11,7 @@ help:
 	@echo ""
 	@echo "Quick verification:"
 	@echo "  make pr-ready           Pre-PR check (agent-check + doctor)"
-	@echo "  make agent-check        Claim scan + doc links + benchmark deprecation"
+	@echo "  make agent-check        Claim scan + added-lines claim scan + doc links + benchmark deprecation"
 	@echo "  make docs-check         Doc links + doc index coverage (subset of agent-check)"
 	@echo "  make doctor             Environment diagnostic"
 	@echo ""
@@ -91,7 +91,7 @@ help:
 pr-ready: agent-check doctor
 	@echo "Ready for PR."
 
-agent-check: claim-check doc-links-check bench-deprecation-check
+agent-check: claim-check pr-claim-check-advisory doc-links-check bench-deprecation-check
 
 docs-index-check:
 	@echo "--- Docs index coverage check ---"
@@ -136,10 +136,18 @@ claim-check-strict:
 # Scans only the lines this branch adds, compared with PR_CLAIM_BASE.
 PR_CLAIM_BASE ?= origin/main
 
-.PHONY: pr-claim-check pr-claim-check-strict
+.PHONY: pr-claim-check pr-claim-check-strict pr-claim-check-advisory
 pr-claim-check:
 	@echo "--- Claim language on added lines (advisory) ---"
 	PYTHONPATH=src $(PYTHON) scripts/safety/check_pr_claims.py --base $(PR_CLAIM_BASE)
+
+# Used by agent-check. Findings never fail it, and neither does a scan that
+# could not run (exit 2: no base ref, for example in a shallow clone), but that
+# case is printed as NOT RUN so it is not mistaken for a clean result.
+pr-claim-check-advisory:
+	@echo "--- Claim language on added lines (advisory) ---"
+	@PYTHONPATH=src $(PYTHON) scripts/safety/check_pr_claims.py --base $(PR_CLAIM_BASE) || \
+		{ code=$$?; if [ $$code -eq 2 ]; then echo "NOT RUN (advisory): added lines were not scanned against $(PR_CLAIM_BASE)"; else exit $$code; fi; }
 
 pr-claim-check-strict:
 	@echo "--- Claim language on added lines (strict, will fail on findings) ---"

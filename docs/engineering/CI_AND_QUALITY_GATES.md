@@ -138,7 +138,7 @@ Available commands:
 make docs-check       # internal links, source-of-truth references, index coverage (alias: doc-links-check)
 make claim-check      # forbidden or risky claim language
 make pr-claim-check   # the same phrases, only on lines this branch adds (advisory; -strict fails)
-make agent-check      # safe-scope and agent PR checks (runs claim-check + doc-links-check)
+make agent-check      # safe-scope and agent PR checks (runs claim-check, the advisory pr-claim-check, doc-links-check, bench-deprecation-check)
 make artifact-check   # schema/version/release-status validation
 make release-check    # release checklist automation
 make data-check       # dataset-card and license metadata validation

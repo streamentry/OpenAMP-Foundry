@@ -647,3 +647,23 @@ class TestCheckPrClaimsScript:
             ["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=True
         ).stdout.strip()
         assert Path(top).resolve() == change_repo.resolve()
+
+
+# --- make agent-check runs the added-lines scan as an advisory step ---
+
+class TestAgentCheckWiring:
+    MAKEFILE = Path(__file__).resolve().parents[2] / "Makefile"
+
+    def test_agent_check_depends_on_the_advisory_scan(self):
+        rule = next(
+            line for line in self.MAKEFILE.read_text().splitlines()
+            if line.startswith("agent-check:")
+        )
+        assert "pr-claim-check-advisory" in rule.split(":", 1)[1].split()
+
+    def test_advisory_target_says_not_run_instead_of_passing_silently(self):
+        text = self.MAKEFILE.read_text()
+        recipe = text.split("\npr-claim-check-advisory:", 1)[1].split("\n\n", 1)[0]
+        assert "check_pr_claims.py" in recipe
+        assert "--fail-on-findings" not in recipe
+        assert "NOT RUN" in recipe
