@@ -29,7 +29,7 @@ A rule with no way to catch its violation is a wish. Every rule below names the 
 | Deprecated benchmarks are not silently revived. | `make bench-deprecation-check` |
 | Do not change release status, claim strength, thresholds, calibration, or safety policy without human review. | **you are the guard** — these are stop conditions, not tasks (see below) |
 
-Fast bundle before any PR: `make agent-check` (claim + doc-links + deprecation) and `make doctor`. Green here means *nothing obvious is broken* — it does not mean *the change is right*.
+Fast bundle before any PR: `make agent-check` (claim + added-lines claim scan, advisory + doc-links + deprecation) and `make doctor`. Green here means *nothing obvious is broken* — it does not mean *the change is right*.
 
 ## Prove your change wrong before you ship it — the disconfirming pass
 
