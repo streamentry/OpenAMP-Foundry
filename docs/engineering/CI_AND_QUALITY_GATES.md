@@ -137,6 +137,7 @@ Available commands:
 ```text
 make docs-check       # internal links, source-of-truth references, index coverage (alias: doc-links-check)
 make claim-check      # forbidden or risky claim language
+make pr-claim-check   # the same phrases, only on lines this branch adds (advisory; -strict fails)
 make agent-check      # safe-scope and agent PR checks (runs claim-check + doc-links-check)
 make artifact-check   # schema/version/release-status validation
 make release-check    # release checklist automation
@@ -144,7 +145,7 @@ make data-check       # dataset-card and license metadata validation
 make model-check      # model-card and release-status validation
 ```
 
-`agent-check`, `claim-check`, and `doc-links-check` are implemented. Others should start as advisory checks before becoming hard gates.
+`agent-check`, `claim-check`, `pr-claim-check`, and `doc-links-check` are implemented. Others should start as advisory checks before becoming hard gates.
 
 ## Failure reports
 

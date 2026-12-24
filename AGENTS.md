@@ -191,7 +191,7 @@ A rule that nothing can catch you breaking is a wish, not a contract. Wherever t
 
 | Rule from this contract | The command that catches a violation |
 |-------------------------|--------------------------------------|
-| Claims must not exceed evidence | `make claim-check` (advisory) · `make claim-check-strict` (fails on findings) |
+| Claims must not exceed evidence | `make claim-check` (advisory) · `make claim-check-strict` (fails on findings) · `make pr-claim-check` (added lines only, advisory) |
 | Every advanced method beats a cheap enemy | `make bench-cheap-enemies` · `make bench-charge-matched` · `make bench-leakage` |
 | Ranking gates are respected | `make gate-check` · `make bench-gate` |
 | Outputs are reproducible | `make cert-quality-check` · `make full-reproducibility-report` |

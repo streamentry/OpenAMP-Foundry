@@ -19,6 +19,7 @@ An agent that does not know it can fail is more dangerous than a human who knows
 **Why it happens.** Language models trained on scientific literature associate high scores with confident claims. The connection between high AMP score and "proven antimicrobial" is statistically frequent in training data, so agents copy it without realizing the logical jump.
 
 **Detection signal.** `make claim-check` and `make claim-check-strict` flag forbidden phrases. The `pr_claim_checker` module can scan files before PR creation. Any mention of "proven," "drug candidate," "cure," "effective in humans," or "world-first" in PR diffs is a red flag.
+`make pr-claim-check` scans only the lines a branch adds against `origin/main` (`make pr-claim-check-strict` fails on findings). The scan is lexical: it also flags a negation or a quotation, so read each finding.
 
 **Mitigation.** Use `computationally nominated`, `dry-lab candidate`, `selected for review`, or `evidence package` instead. The proof-ladder level caps what language is permissible. See `PROOF_LADDER.md`.
 
