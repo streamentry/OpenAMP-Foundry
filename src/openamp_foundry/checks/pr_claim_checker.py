@@ -6,6 +6,9 @@ before creating a PR to catch overclaiming before review.
 
 Extends scripts/safety/check_claims.py (markdown-only) to cover
 Python source files as well.
+
+Run it with ``make pr-claim-check`` (scripts/safety/check_pr_claims.py), which
+scans only the lines a branch adds.
 """
 from __future__ import annotations
 
@@ -93,6 +96,23 @@ def _is_allowlisted(
     return relative is not None and relative in allowlist
 
 
+def _scan_line(
+    file_path: str, line_number: int, line: str, patterns: list[tuple[str, str]]
+) -> list[ClaimViolation]:
+    """Return one violation per pattern that matches ``line``."""
+    return [
+        ClaimViolation(
+            file_path=file_path,
+            line_number=line_number,
+            matched_text=line.strip()[:120],
+            pattern=pattern,
+            explanation=explanation,
+        )
+        for pattern, explanation in patterns
+        if re.search(pattern, line, re.IGNORECASE)
+    ]
+
+
 def _scan_file(path: Path, patterns: list[tuple[str, str]]) -> list[ClaimViolation]:
     """Scan a single file for forbidden claim patterns."""
     violations: list[ClaimViolation] = []
@@ -101,16 +121,102 @@ def _scan_file(path: Path, patterns: list[tuple[str, str]]) -> list[ClaimViolati
     except Exception:
         return violations
     for i, line in enumerate(text.splitlines(), 1):
-        for pattern, explanation in patterns:
-            if re.search(pattern, line, re.IGNORECASE):
-                violations.append(ClaimViolation(
-                    file_path=str(path),
-                    line_number=i,
-                    matched_text=line.strip()[:120],
-                    pattern=pattern,
-                    explanation=explanation,
-                ))
+        violations.extend(_scan_line(str(path), i, line, patterns))
     return violations
+
+
+_HUNK_HEADER = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
+
+
+def parse_added_lines(diff_text: str) -> list[tuple[str, int, str]]:
+    """Extract the lines a unified diff adds.
+
+    Returns ``(path, line_number, text)`` for each added line, where ``path`` is
+    the new-side path as git prints it (relative to the repository root) and
+    ``line_number`` is the line's number in the new file. Removed lines, context
+    lines and deleted files are left out. Expects ``git diff`` output with the
+    default ``a/`` and ``b/`` prefixes.
+    """
+    added: list[tuple[str, int, str]] = []
+    path: str | None = None
+    line_number = 0
+    in_hunk = False
+    for raw in diff_text.splitlines():
+        if raw.startswith("diff --git "):
+            path, in_hunk = None, False
+            continue
+        hunk = _HUNK_HEADER.match(raw)
+        if hunk:
+            line_number, in_hunk = int(hunk.group(1)), True
+            continue
+        if not in_hunk:
+            if raw.startswith("+++ "):
+                target = raw[4:].strip()
+                path = target[2:] if target.startswith("b/") else None
+            continue
+        if raw.startswith("+"):
+            if path is not None:
+                added.append((path, line_number, raw[1:]))
+            line_number += 1
+        elif raw.startswith(" "):
+            line_number += 1
+    return added
+
+
+def check_added_lines(
+    added: list[tuple[str, int, str]],
+    patterns: list[tuple[str, str]] | None = None,
+    allowlist: frozenset[str] | None = None,
+    extensions: frozenset[str] | None = None,
+) -> PRClaimReport:
+    """Scan only the lines a change adds, as returned by ``parse_added_lines``.
+
+    A whole-file scan of this repository reports every place the policy quotes
+    its own forbidden phrases. Scanning added lines asks the narrower question a
+    PR author needs answered: did this change introduce such a phrase? The scan
+    is lexical, so "not proven" is flagged like "proven"; a person decides.
+
+    ``files_scanned`` counts files with at least one scanned added line.
+    """
+    if patterns is None:
+        patterns = PR_RISKY_PATTERNS
+    if allowlist is None:
+        allowlist = PR_ALLOWLIST
+    if extensions is None:
+        extensions = SCANNABLE_EXTENSIONS
+
+    violations: list[ClaimViolation] = []
+    scanned: set[str] = set()
+    skipped: list[str] = []
+    for file_path, line_number, text in added:
+        if Path(file_path).suffix not in extensions:
+            continue
+        if file_path in allowlist:
+            if file_path not in skipped:
+                skipped.append(file_path)
+            continue
+        scanned.add(file_path)
+        violations.extend(_scan_line(file_path, line_number, text, patterns))
+
+    files_with_violations = len({v.file_path for v in violations})
+    if violations:
+        summary = (
+            f"Found {len(violations)} potential overclaiming violation(s) "
+            f"on added lines in {files_with_violations}/{len(scanned)} files. "
+            "Review and fix before PR creation."
+        )
+    else:
+        summary = f"No forbidden claim language on added lines in {len(scanned)} scanned files."
+    return PRClaimReport(
+        files_scanned=len(scanned),
+        files_with_violations=files_with_violations,
+        total_violations=len(violations),
+        violations=violations,
+        is_clean=not violations,
+        summary=summary,
+        files_skipped=len(skipped),
+        skipped_files=skipped,
+    )
 
 
 def check_pr_claims(

@@ -133,6 +133,18 @@ claim-check-strict:
 	@echo "--- Claim language scan (strict, will fail on findings) ---"
 	PYTHONPATH=src $(PYTHON) scripts/safety/check_claims.py --fail-on-findings
 
+# Scans only the lines this branch adds, compared with PR_CLAIM_BASE.
+PR_CLAIM_BASE ?= origin/main
+
+.PHONY: pr-claim-check pr-claim-check-strict
+pr-claim-check:
+	@echo "--- Claim language on added lines (advisory) ---"
+	PYTHONPATH=src $(PYTHON) scripts/safety/check_pr_claims.py --base $(PR_CLAIM_BASE)
+
+pr-claim-check-strict:
+	@echo "--- Claim language on added lines (strict, will fail on findings) ---"
+	PYTHONPATH=src $(PYTHON) scripts/safety/check_pr_claims.py --base $(PR_CLAIM_BASE) --fail-on-findings
+
 doc-links-check:
 	@echo "--- Doc link check ---"
 	PYTHONPATH=src $(PYTHON) scripts/check_doc_links.py
