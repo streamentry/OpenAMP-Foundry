@@ -1468,7 +1468,6 @@ def _run_pilot_package_completeness_check(args):
 def _run_simulation_registry(args: argparse.Namespace) -> int:
     """Display simulation module registry information."""
     from openamp_foundry.simulation.module_registry import (
-        SIMULATION_MODULE_REGISTRY,
         get_module_entry,
         list_module_entries,
         registry_summary,
@@ -1519,6 +1518,60 @@ def _run_simulation_registry(args: argparse.Namespace) -> int:
             print(f"  Maintainer:         {entry.maintainer}")
             if entry.notes:
                 print(f"  Notes:              {entry.notes}")
+        return 0
+
+    if status_filter is not None and status_filter not in VALID_STATUSES:
+        print(json.dumps({
+            "status": "error",
+            "error": f"Invalid status '{status_filter}'. Valid: {', '.join(sorted(VALID_STATUSES))}",
+        }))
+        return 3
+    if min_evidence is not None and min_evidence not in PROOF_LADDER_LABELS:
+        print(json.dumps({
+            "status": "error",
+            "error": f"Invalid --min-evidence {min_evidence}. Valid: 1-6.",
+        }))
+        return 3
+
+    entries = list_module_entries(status=status_filter, min_evidence_level=min_evidence)
+    summary = registry_summary()
+
+    if output_format == "json":
+        print(json.dumps({
+            "modules": [
+                {
+                    "module_id": e.module_id,
+                    "name": e.name,
+                    "status": e.status,
+                    "evidence_level": e.evidence_level,
+                    "evidence_label": PROOF_LADDER_LABELS.get(e.evidence_level, "unknown"),
+                    "baseline_comparison": e.baseline_comparison,
+                    "scope": e.scope,
+                    "maintainer": e.maintainer,
+                    "notes": e.notes,
+                }
+                for e in entries
+            ],
+            "summary": summary,
+        }, indent=2))
+    else:
+        print("Simulation Module Registry")
+        print("=" * 60)
+        print(f"Total modules: {summary['total']}")
+        print(f"By status:     {dict(sorted(summary['by_status'].items()))}")
+        print(f"By evidence:   {dict(sorted(summary['by_evidence_level'].items()))}")
+        print(f"Active IDs:    {summary['active_module_ids']}")
+        print()
+        for entry in entries:
+            label = PROOF_LADDER_LABELS.get(entry.evidence_level, "unknown")
+            print(f"  [{entry.status:13}] {entry.module_id:35s} "
+                  f"L{entry.evidence_level} {label}")
+        if not entries:
+            print("  No modules match the requested filter.")
+        print()
+        print("Dry-lab only. Registry status is informational — it does not")
+        print("measure biological activity, safety, or real-world performance.")
+
     return 0
 
 
@@ -3496,6 +3549,36 @@ def _run_advisory_review_check(args: argparse.Namespace) -> int:
 
 def _run_roadmap_sync_check(args: argparse.Namespace) -> int:
     """Validate a roadmap sync entry."""
+    import json as _json
+    from openamp_foundry.governance.roadmap_sync import validate_roadmap_sync_dict
+
+    try:
+        d = _json.loads(args.entry_json)
+    except _json.JSONDecodeError as exc:
+        print(_json.dumps({"status": "error", "error": f"Invalid JSON: {exc}"}))
+        return 2
+
+    if not isinstance(d, dict):
+        print(_json.dumps({"status": "error", "error": "--entry-json must be a JSON object"}))
+        return 2
+
+    result = validate_roadmap_sync_dict(d)
+    output_format = getattr(args, "format", "text")
+
+    if output_format == "json":
+        import dataclasses
+        print(_json.dumps(dataclasses.asdict(result), indent=2))
+    else:
+        status = "PASS" if result.passed else "FAIL"
+        print(f"Roadmap sync entry {result.item_id} (phase {result.phase}): {status}")
+        for e in result.errors:
+            print(f"  ERROR: {e}")
+        for w in result.warnings:
+            print(f"  WARN:  {w}")
+        if result.passed:
+            print("  Roadmap sync entry validated. Strategy is actionable.")
+
+    return 0 if result.passed else 3
 
 
 def _run_reviewer_questionnaire_check(args):
