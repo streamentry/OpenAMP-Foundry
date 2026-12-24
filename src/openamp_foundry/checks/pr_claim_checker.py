@@ -28,14 +28,21 @@ PR_RISKY_PATTERNS: list[tuple[str, str]] = [
     (r"\bproven antimicrobial\b", "Computational prediction is not proof of antimicrobial activity"),
 ]
 
+# Exemptions are POSIX paths relative to the repository root, not bare file
+# names. A bare name exempts every file with that name anywhere in the tree:
+# this repo keeps a per-directory AGENTS.md in dozens of folders, so a bare
+# "AGENTS.md" would excuse all of them from the scan. Each entry is a file that
+# quotes the forbidden phrases on purpose (the policy text, the scanners and
+# their tests). tests/checks/test_pr_claim_checker.py requires every entry to
+# name a real file, so a dead exemption cannot linger.
 PR_ALLOWLIST: frozenset[str] = frozenset({
     "AGENTS.md",
-    "CLAIM_REVIEW_CHECKLIST.md",
     "MISSION.md",
-    "check_claims.py",
-    "pr_claim_checker.py",
-    "test_pr_claim_checker.py",
-    "test_certificate_claim_discipline.py",
+    "docs/evidence/CLAIM_REVIEW_CHECKLIST.md",
+    "scripts/safety/check_claims.py",
+    "src/openamp_foundry/checks/pr_claim_checker.py",
+    "tests/checks/test_pr_claim_checker.py",
+    "tests/test_certificate_claim_discipline.py",
 })
 
 SCANNABLE_EXTENSIONS: frozenset[str] = frozenset({".md", ".py", ".rst", ".txt"})
@@ -58,11 +65,32 @@ class PRClaimReport:
     violations: list[ClaimViolation] = field(default_factory=list)
     is_clean: bool = True
     summary: str = ""
+    files_skipped: int = 0
+    skipped_files: list[str] = field(default_factory=list)
 
 
-def _is_allowlisted(path: Path, allowlist: frozenset[str]) -> bool:
-    """Check if a path's filename is in the allowlist."""
-    return path.name in allowlist
+def _relative_to_root(path: Path, root: Path | None = None) -> str | None:
+    """Return ``path`` as a POSIX path relative to ``root``, or None if outside.
+
+    ``root`` defaults to the current working directory, which is the repository
+    root when the check is run the documented way.
+    """
+    base = (root if root is not None else Path.cwd()).resolve()
+    try:
+        return path.resolve().relative_to(base).as_posix()
+    except ValueError:
+        return None
+
+
+def _is_allowlisted(
+    path: Path, allowlist: frozenset[str], root: Path | None = None
+) -> bool:
+    """Check if a path, taken relative to ``root``, is in the allowlist.
+
+    A file outside ``root`` is never allowlisted: it is scanned.
+    """
+    relative = _relative_to_root(path, root)
+    return relative is not None and relative in allowlist
 
 
 def _scan_file(path: Path, patterns: list[tuple[str, str]]) -> list[ClaimViolation]:
@@ -90,17 +118,22 @@ def check_pr_claims(
     patterns: list[tuple[str, str]] | None = None,
     allowlist: frozenset[str] | None = None,
     extensions: frozenset[str] | None = None,
+    root: Path | None = None,
 ) -> PRClaimReport:
     """Scan a list of files for forbidden claim language.
 
     Args:
         files: List of file paths to scan.
         patterns: Override default PR_RISKY_PATTERNS.
-        allowlist: Files to skip (by name). Defaults to PR_ALLOWLIST.
+        allowlist: Files to skip, as POSIX paths relative to ``root``.
+            Defaults to PR_ALLOWLIST.
         extensions: Only scan these file extensions. Defaults to SCANNABLE_EXTENSIONS.
+        root: Directory the allowlist paths are relative to. Defaults to the
+            current working directory (the repository root in normal use).
 
     Returns:
-        PRClaimReport with all violations found.
+        PRClaimReport with all violations found. Exempted files are listed in
+        ``skipped_files`` and are not counted in ``files_scanned``.
     """
     if patterns is None:
         patterns = PR_RISKY_PATTERNS
@@ -112,13 +145,15 @@ def check_pr_claims(
     all_violations: list[ClaimViolation] = []
     files_scanned = 0
     files_with_violations = 0
+    skipped: list[str] = []
 
     for path in files:
         if not path.exists() or not path.is_file():
             continue
         if path.suffix not in extensions:
             continue
-        if _is_allowlisted(path, allowlist):
+        if _is_allowlisted(path, allowlist, root):
+            skipped.append(_relative_to_root(path, root) or str(path))
             continue
         files_scanned += 1
         file_violations = _scan_file(path, patterns)
@@ -144,6 +179,8 @@ def check_pr_claims(
         violations=all_violations,
         is_clean=is_clean,
         summary=summary,
+        files_skipped=len(skipped),
+        skipped_files=skipped,
     )
 
 
@@ -154,8 +191,11 @@ def format_pr_claim_report(report: PRClaimReport) -> str:
         f"Files scanned: {report.files_scanned}",
         f"Violations: {report.total_violations}",
         f"Files with violations: {report.files_with_violations}",
-        "",
     ]
+    if report.skipped_files:
+        lines.append(f"Files exempted by allowlist: {report.files_skipped}")
+        lines.extend(f"  (not scanned) {name}" for name in report.skipped_files)
+    lines.append("")
     if report.is_clean:
         lines.append("RESULT: CLEAN — no forbidden claim language found.")
     else:

@@ -80,36 +80,65 @@ class TestPRClaimReport:
 # --- _is_allowlisted ---
 
 class TestIsAllowlisted:
-    def test_allowlisted_by_name(self, tmp_path):
+    def test_allowlisted_by_root_relative_path(self, tmp_path):
         f = tmp_path / "AGENTS.md"
         f.write_text("content")
-        assert _is_allowlisted(f, PR_ALLOWLIST) is True
+        assert _is_allowlisted(f, PR_ALLOWLIST, root=tmp_path) is True
 
     def test_not_allowlisted(self, tmp_path):
         f = tmp_path / "new_doc.md"
         f.write_text("content")
-        assert _is_allowlisted(f, PR_ALLOWLIST) is False
+        assert _is_allowlisted(f, PR_ALLOWLIST, root=tmp_path) is False
 
-    def test_check_claims_allowlisted(self, tmp_path):
-        f = tmp_path / "check_claims.py"
-        f.write_text("content")
-        assert _is_allowlisted(f, PR_ALLOWLIST) is True
+    def test_same_name_in_other_directory_not_allowlisted(self, tmp_path):
+        """A bare name must not exempt every file that shares it.
 
-    def test_mission_allowlisted(self, tmp_path):
-        f = tmp_path / "MISSION.md"
-        f.write_text("content")
-        assert _is_allowlisted(f, PR_ALLOWLIST) is True
+        The repo keeps a per-directory AGENTS.md in dozens of folders. Only
+        the root contract quotes the forbidden phrases on purpose.
+        """
+        nested = tmp_path / "docs" / "research" / "AGENTS.md"
+        nested.parent.mkdir(parents=True)
+        nested.write_text("content")
+        assert _is_allowlisted(nested, PR_ALLOWLIST, root=tmp_path) is False
+
+    def test_scanner_source_allowlisted_only_at_its_real_path(self, tmp_path):
+        real = tmp_path / "scripts" / "safety" / "check_claims.py"
+        real.parent.mkdir(parents=True)
+        real.write_text("content")
+        stray = tmp_path / "check_claims.py"
+        stray.write_text("content")
+        assert _is_allowlisted(real, PR_ALLOWLIST, root=tmp_path) is True
+        assert _is_allowlisted(stray, PR_ALLOWLIST, root=tmp_path) is False
+
+    def test_file_outside_root_never_allowlisted(self, tmp_path):
+        root = tmp_path / "repo"
+        root.mkdir()
+        outside = tmp_path / "AGENTS.md"
+        outside.write_text("content")
+        assert _is_allowlisted(outside, PR_ALLOWLIST, root=root) is False
+
+    def test_relative_path_resolved_against_working_directory(self, tmp_path, monkeypatch):
+        (tmp_path / "MISSION.md").write_text("content")
+        monkeypatch.chdir(tmp_path)
+        assert _is_allowlisted(Path("MISSION.md"), PR_ALLOWLIST) is True
+        assert _is_allowlisted(Path("./MISSION.md"), PR_ALLOWLIST) is True
 
     def test_custom_allowlist(self, tmp_path):
         f = tmp_path / "custom.md"
         f.write_text("content")
         custom = frozenset({"custom.md"})
-        assert _is_allowlisted(f, custom) is True
+        assert _is_allowlisted(f, custom, root=tmp_path) is True
 
     def test_empty_allowlist_never_matches(self, tmp_path):
         f = tmp_path / "AGENTS.md"
         f.write_text("content")
-        assert _is_allowlisted(f, frozenset()) is False
+        assert _is_allowlisted(f, frozenset(), root=tmp_path) is False
+
+    def test_every_default_entry_names_a_real_repo_file(self):
+        """A dead exemption hides nothing today and misleads tomorrow."""
+        repo_root = Path(__file__).resolve().parents[2]
+        missing = sorted(e for e in PR_ALLOWLIST if not (repo_root / e).is_file())
+        assert missing == []
 
 
 # --- _scan_file ---
@@ -229,7 +258,7 @@ class TestCheckPRClaims:
     def test_allowlisted_file_not_scanned(self, tmp_path):
         f = tmp_path / "AGENTS.md"
         f.write_text("proven drug candidate cures")
-        report = check_pr_claims([f])
+        report = check_pr_claims([f], root=tmp_path)
         assert report.files_scanned == 0
         assert report.is_clean is True
 
@@ -269,8 +298,31 @@ class TestCheckPRClaims:
     def test_custom_allowlist_applied(self, tmp_path):
         f = tmp_path / "skip_me.md"
         f.write_text("proven")
-        report = check_pr_claims([f], allowlist=frozenset({"skip_me.md"}))
+        report = check_pr_claims(
+            [f], allowlist=frozenset({"skip_me.md"}), root=tmp_path
+        )
         assert report.files_scanned == 0
+        assert report.files_skipped == 1
+        assert report.skipped_files == ["skip_me.md"]
+
+    def test_nested_namesake_of_allowlisted_file_is_scanned(self, tmp_path):
+        top = tmp_path / "AGENTS.md"
+        top.write_text("proven")
+        nested = tmp_path / "docs" / "AGENTS.md"
+        nested.parent.mkdir()
+        nested.write_text("proven drug candidate")
+        report = check_pr_claims([top, nested], root=tmp_path)
+        assert report.skipped_files == ["AGENTS.md"]
+        assert report.files_scanned == 1
+        assert report.is_clean is False
+        assert {v.file_path for v in report.violations} == {str(nested)}
+
+    def test_exempted_files_are_named_in_the_formatted_report(self, tmp_path):
+        top = tmp_path / "AGENTS.md"
+        top.write_text("proven")
+        text = format_pr_claim_report(check_pr_claims([top], root=tmp_path))
+        assert "Files exempted by allowlist: 1" in text
+        assert "(not scanned) AGENTS.md" in text
 
     def test_custom_extensions_applied(self, tmp_path):
         f = tmp_path / "data.xyz"
