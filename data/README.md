@@ -9,8 +9,8 @@ OpenAMP Foundry ships toy/demo data by default. Non-toy data requires governance
 See:
 
 - [`../DATA_LICENSE_NOTICE.md`](../DATA_LICENSE_NOTICE.md)
-- [`../docs/DATA_GOVERNANCE.md`](../docs/DATA_GOVERNANCE.md)
-- [`../docs/BENCHMARK_GOVERNANCE.md`](../docs/BENCHMARK_GOVERNANCE.md)
+- [`../docs/trust/DATA_GOVERNANCE.md`](../docs/trust/DATA_GOVERNANCE.md)
+- [`../docs/evidence/BENCHMARK_GOVERNANCE.md`](../docs/evidence/BENCHMARK_GOVERNANCE.md)
 
 ## Default rule
 
