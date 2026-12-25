@@ -9,8 +9,8 @@ No trained model weights are shipped in this starter repository by default.
 Future model artifacts must follow:
 
 - [`../MODEL_RELEASE_POLICY.md`](../MODEL_RELEASE_POLICY.md)
-- [`../docs/MODEL_CARD_TEMPLATE.md`](../docs/MODEL_CARD_TEMPLATE.md)
-- [`../docs/ARTIFACT_VERSIONING.md`](../docs/ARTIFACT_VERSIONING.md)
+- [`../docs/trust/MODEL_CARD_TEMPLATE.md`](../docs/trust/MODEL_CARD_TEMPLATE.md)
+- [`../docs/engineering/ARTIFACT_VERSIONING.md`](../docs/engineering/ARTIFACT_VERSIONING.md)
 - [`../SAFETY.md`](../SAFETY.md)
 
 ## Default rule
@@ -67,7 +67,7 @@ A card should define:
 - failure behavior;
 - review record.
 
-Use [`../docs/MODEL_CARD_TEMPLATE.md`](../docs/MODEL_CARD_TEMPLATE.md).
+Use [`../docs/trust/MODEL_CARD_TEMPLATE.md`](../docs/trust/MODEL_CARD_TEMPLATE.md).
 
 ## Release status labels
 
